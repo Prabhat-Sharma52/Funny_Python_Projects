@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Escape From Hell</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #0d0000;
+            color: #ff4500;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        h1 {
+            text-shadow: 0 0 15px #ff00009d, 0 0 30px #ff8c00;
+            margin-bottom: 5px;
+        }
+        #score-board {
+            font-size: 20px;
+            margin-bottom: 10px;
+            color: #ffcc00;
+        }
+        canvas {
+            border: 3px solid #ff00009d;
+            box-shadow: 0 0 25px #ff00009d;
+            background: linear-gradient(to bottom, #1a0000, #4d0000, #ff00009d);
+        }
+        #game-over {
+            display: none;
+            position: absolute;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 30px;
+            border: 2px solid #ff0000;
+            text-align: center;
+            box-shadow: 0 0 20px red;
+        }
+        button {
+            background-color: #ff00009d;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 18px;
+            cursor: pointer;
+            font-family: inherit;
+            margin-top: 15px;
+        }
+        button:hover {
+            background-color: #ff00009d;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🔥 ESCAPE FROM HELL 🔥</h1>
+    <div id="score-board">
+        Score: <span id="score">0</span> | High Score: <span id="high-score">{{ high_score }}</span>
+
+    </div>
+
+    <canvas id="gameCanvas" width="500" height="600"></canvas>
+
+    <div id="game-over">
+        <h2>YOU BURNED IN HELL!</h2>
+        <p>Final Score: <span id="final-score">0</span></p>
+        <button onclick="restartGame()">Try Again</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        let score = 0;
+        let gameOver = false;
+        let animationId;
+
+        // Player (Lost Soul)
+        const player = {
+            x: canvas.width / 2 - 15,
+            y: canvas.height - 60,
+            width: 20,
+            height:20,
+            speed: 10,
+            dx: 0
+        };
+
+        let fireballs = [];
+        let souls = [];
+ 
+        // Controls
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowLeft" || e.key === "a") player.dx = -player.speed;
+            if (e.key === "ArrowRight" || e.key === "d") player.dx = player.speed;
+        });
+
+        document.addEventListener("keyup", (e) => {
+            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "ArrowRight" || e.key === "d") {
+                player.dx = 0;
+            }
+        });
+
+        function spawnObjects() {
+            // Fireballs (Obstacles)
+            if (Math.random() < 0.03) {
+                fireballs.push({
+                    x: Math.random() * (canvas.width - 23 ),
+                    y: -25,
+                    radius: 10,
+                    speed: 3 + Math.random() * 4
+                });
+            }
+            // Blue Souls (Points)
+            if (Math.random() < 0.03) {
+                souls.push({
+                    x: Math.random() * (canvas.width - 20),
+                    y: -20,
+                    radius: 8,
+                    speed: 2.5
+                });
+            }
+        }
+
+        function update() {
+            if (gameOver) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Move Player
+            player.x += player.dx;
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            // Draw Player (Glowing White/Cyan Shielded Soul)
+            ctx.fillStyle = "#ffffff";
+            ctx.shadowBlur = 20 ;
+            ctx.shadowColor = "#00ffff";
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.shadowBlur = 0;
+
+            spawnObjects();
+
+            // Update & Draw Fireballs
+            for (let i = 0; i < fireballs.length; i++) {
+                let fb = fireballs[i];
+                fb.y += fb.speed;
+
+                ctx.beginPath();
+                ctx.arc(fb.x, fb.y, fb.radius, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffae00";
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = "#ff0000";
+                ctx.fill();
+                ctx.closePath();
+                ctx.shadowBlur = 0;
+
+                // Collision with Player
+                if (
+                    player.x < fb.x + fb.radius &&
+                    player.x + player.width > fb.x - fb.radius &&
+                    player.y < fb.y + fb.radius &&
+                    player.y + player.height >  fb.y - fb.radius
+                ) {
+                    endGame();
+                }
+
+                if (fb.y > canvas.height) {
+                    fireballs.splice(i, 1);
+                    score += 1;
+                    document.getElementById("score").innerText = score;
+                    i--;
+                }
+            }
+
+            // Update & Draw Blue Souls (Bonus Points)
+            for (let i = 0; i < souls.length; i++) {
+                let s = souls[i];
+                s.y += s.speed;
+
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                ctx.fillStyle = "#00ffff";
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = "#00ffff";
+                ctx.fill();
+                ctx.closePath();
+                ctx.shadowBlur = 0;
+
+                // Collect Soul
+                if (
+                    player.x < s.x + s.radius &&
+                    player.x + player.width > s.x - s.radius &&
+                    player.y < s.y + s.radius &&
+                    player.y + player.height > s.y - s.radius
+                ) {
+                    score += 10;
+                    document.getElementById("score").innerText = score;
+                    souls.splice(i, 1);
+                    i--;
+                }
+            }
+
+            animationId = requestAnimationFrame(update);
+        }
+
+        function endGame() {
+            gameOver = true;
+            cancelAnimationFrame(animationId);
+            document.getElementById("final-score").innerText = score;
+            document.getElementById("game-over").style.display = "block";
+
+            // Python Backend ko score bhejna
+            fetch('/save_score', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ score: score })
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById("high-score").innerText = data.high_score;
+            });
+        }
+
+        function restartGame() {
+            score = 0;
+            fireballs = [];
+            souls = [];
+            gameOver = false;
+            player.x = canvas.width / 2 - 15;
+            document.getElementById("score").innerText = score;
+            document.getElementById("game-over").style.display = "none";
+            update();
+        }
+
+        update();
+    </script>
+</body>
+</html>

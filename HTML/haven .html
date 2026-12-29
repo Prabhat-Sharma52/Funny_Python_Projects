@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ascend to Heaven</title>
+    <style>
+        body {
+            margin: 0;
+            background: linear-gradient(to bottom, #1e3c72, #2a5298);
+            color: #fe0000;
+            font-family: 'Georgia', serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        h1 {
+            color: #847000;
+            text-shadow: 0 0 15px #5b2929, 0 0 25px #bfbca8;
+            margin-bottom: 5px;
+            letter-spacing: 2px;
+        }
+        #score-board {
+            font-size: 20px;
+            margin-bottom: 10px;
+            color: #fff3b0;
+        }
+        canvas {
+            border: 3px solid #ffd700;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.7);
+            background: linear-gradient(to bottom, #4facfe, #00f2fe, #e0f7fa);
+            border-radius: 8px;
+        }
+        #game-over {
+            display: none;
+            position: absolute;
+            background: rgba(255, 255, 255, 0.92);
+            color: #2f3f5b;
+            padding: 30px;
+            border: 3px solid #ffd700;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 0 25px #847e5b;
+        }
+        button {
+            background-color: #ffd700;
+            color: #45597e;
+            font-weight: bold;
+            border: none;
+            padding: 10px 22px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        button:hover {
+            background-color: #8f8d7a;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>✨ ASCEND TO HEAVEN ✨</h1>
+    <div id="score-board">
+        Blessings: <span id="score">0</span> | Highest: <span id="high-score">{{ high_score }}</span>
+    </div>
+
+    <canvas id="heavenCanvas" width="500" height="600"></canvas>
+
+    <div id="game-over">
+        <h2>FALLEN FROM THE CLOUDS!</h2>
+        <p>Total Blessings: <span id="final-score">0</span></p>
+        <button onclick="restartGame()">Fly Again</button>
+    </div>
+
+    <script src="{{ url_for('static', filename='heaven_game.js') }}"></script>
+</body>
+</html>

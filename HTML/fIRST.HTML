@@ -1,0 +1,151 @@
+<!DOCTYPE  html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>KrishiRakshak AI — Smart Silo Control Center</title>
+  <script src="https://jsdelivr.net"></script>
+  <style> 
+    :root {
+      --bg: #0b1120; --card: #1e293b; --text: #f8fafc;
+      --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); padding: 20px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--card); padding: 18px 25px; border-radius: 12px;
+      border-left: 5px solid var(--accent); margin-bottom: 20px;
+    }
+    .badge { padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); padding: 20px; border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: 0.3s;
+    }
+    .card h3 { font-size: 0.95rem; color: #94a3b8; margin-bottom: 8px; }
+    .card .val { font-size: 2.2rem; font-weight: 700; }
+    .main-panel { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .controls button {
+      width: 100%; padding: 12px; margin-top: 12px; border: none; border-radius: 8px;
+      font-size: 1rem; font-weight: bold; cursor: pointer; color: white;
+    }
+    .btn-fan { background: #2563eb; }
+    .btn-auto { background: #475569; }
+    .btn-export { background: #059669; text-decoration: none; display: block; text-align: center; padding: 12px; border-radius: 8px; color: white; font-weight: bold; margin-top: 12px; }
+    .alert-pulse { animation: pulse 1s infinite; border: 2px solid var(--danger); }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 70% { box-shadow: 0 0 0 15px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+    @media(max-width: 800px) { .main-panel { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+   <small style="color:#94a3b8;">ATL Level III IoT + Predictive Spoilage Prevention | Last Sync: <span id="syncTime">--</span></small>
+  </div>
+  <div id="statusBadge" class="badge" style="background: var(--ok);">OPTIMAL</div>
+</header>
+
+<div class="grid">
+  <div class="card"><h3>🌡️ Hot/cold</h3><div class="val" id="tempVal">-- °C</div></div>
+  <div class="card"><h3>💧 Air Humidity</h3><div class="val" id="humVal">-- %</div></div>
+  <div class="card"><h3>🌾 Grain Moisture</h3><div class="val" id="moistVal">-- %</div></div>
+  <div class="card"><h3>☣️ Fermentation / Smoke Gas</h3><div class="val" id="gasVal">-- PPM</div></div>
+  <div class="card" id="riskCard"><h3>🤖 AI Spoilage Risk</h3><div class="val" id="riskVal">-- %</div></div>
+</div>
+
+<div class="main-panel">
+  <div class="card">
+    <h3>📈 Real-Time Silo Telemetry</h3>
+    <canvas id="liveChart" height="120"></canvas>
+  </div>
+  <div class="card controls">
+    <h3>⚙️ Automated & Manual Actuators</h3>
+    <p style="margin-top:10px; color:#cbd5e1;">Exhaust Ventilation Fan: <strong id="fanState">OFF</strong></p>
+    <p style="margin-top:5px; color:#94a3b8; font-size:0.85rem;">Mode: <span id="modeText">AI Auto-Protection</span></p>
+    <button class="btn-fan" onclick="manualFanToggle()">Toggle Exhaust Fan (Manual)</button>
+    <button class="btn-auto" onclick="setAutoMode()">Reset to AI Auto Mode</button>
+    <a href="/api/export" class="btn-export">📥 Download CSV Safety Report</a>
+  </div>
+</div>
+
+<script>
+  let currentFan = false;
+  const ctx = document.getElementById('liveChart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'temp (°C)', borderColor: '#38bdf8', data: [], tension: 0.3 },
+        { label: 'Humidity (%)', borderColor: '#a855f7', data: [], tension: 0.3 },
+        { label: 'Spoilage Risk (%)', borderColor: '#ef4444', data: [], tension: 0.3 }
+      ]
+    },
+    options: { scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } }, plugins: { legend: { labels: { color: '#f8fafc' } } } }
+  });
+
+  async function fetchTelemetry() {
+    try {
+      const res = await fetch('/api/status');
+      const d = await res.json();
+      currentFan = d.fan;
+
+      document.getElementById('tempVal').innerText = d.temp + ' °C';
+      document.getElementById('humVal').innerText = d.hum + ' %';
+      document.getElementById('moistVal').innerText = d.moisture + ' %';
+      document.getElementById('gasVal').innerText = d.gas + ' PPM';
+      document.getElementById('riskVal').innerText = d.risk_score + ' %';
+      document.getElementById('syncTime').innerText = d.last_updated;
+      document.getElementById('fanState').innerText = d.fan ? 'ON (RUNNING)' : 'OFF';
+      document.getElementById('modeText').innerText = d.manual_override ? 'Manual Override' : 'AI Auto-Protection';
+
+      const badge = document.getElementById('statusBadge');
+      const riskCard = document.getElementById('riskCard');
+      badge.innerText = d.status;
+
+      if (d.risk_score >= 65) {
+        badge.style.background = 'var(--danger)';
+        riskCard.classList.add('alert-pulse');
+      } else if (d.risk_score >= 35) {
+        badge.style.background = 'var(--warn)';
+        riskCard.classList.remove('alert-pulse');
+      } else {
+        badge.style.background = 'var(--ok)';
+        riskCard.classList.remove('alert-pulse'); 
+      }
+
+      if (chart.data.labels.length > 15) {
+        chart.data.labels.shift();
+        chart.data.datasets.forEach(ds => ds.data.shift());   
+      }
+      chart.data.labels.push(d.last_updated);
+      chart.data.datasets[0].data.push(d.temp);
+      chart.data.datasets[1].data.push(d.hum);
+      chart.data.datasets[2].data.push(d.risk_score);
+      chart.update();
+    } catch (e) { console.error(e); }
+  }
+
+  async function manualFanToggle() {
+    await fetch('/api/toggle_fan', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ manual: true, fan: !currentFan })
+    });
+    fetchTelemetry();
+  }
+
+  async function setAutoMode() {
+    await fetch('/api/toggle_fan', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ manual: false })
+    });
+    fetchTelemetry();
+  }
+
+  setInterval(fetchTelemetry, 2000);
+  fetchTelemetry();
+</script>
+</body>
+</html>
